@@ -1,0 +1,365 @@
+{
+  "name": "AI Meeting Notes Generator",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "meeting-notes",
+        "responseMode": "responseNode",
+        "options": {
+          "rawBody": false
+        }
+      },
+      "id": "a1b2c3d4-1111-1111-1111-111111111111",
+      "name": "Receive Transcript",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1.1,
+      "position": [
+        240,
+        300
+      ],
+      "webhookId": "meeting-notes-webhook"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Validate Input Node\n// Checks transcript exists and has minimum length.\n// Also extracts optional email + subject for Gmail step.\n\nconst body = $input.first().json.body || $input.first().json;\nconst transcript = body.transcript;\nconst recipient = (body.email || body.to || '').toString().trim();\nconst subject = (body.subject || '').toString().trim();\n\nif (!transcript || typeof transcript !== 'string') {\n  return [{\n    json: {\n      valid: false,\n      errorCode: 'MISSING_TRANSCRIPT',\n      errorMessage: 'Transcript is missing'\n    }\n  }];\n}\n\nconst cleaned = transcript.trim();\n\nif (cleaned.length < 20) {\n  return [{\n    json: {\n      valid: false,\n      errorCode: 'TRANSCRIPT_TOO_SHORT',\n      errorMessage: 'Transcript is too short. Minimum 20 characters required.'\n    }\n  }];\n}\n\nif (cleaned.length > 50000) {\n  return [{\n    json: {\n      valid: false,\n      errorCode: 'TRANSCRIPT_TOO_LONG',\n      errorMessage: 'Transcript is too long. Maximum 50000 characters allowed.'\n    }\n  }];\n}\n\n// Validate email loosely if provided\nlet validEmail = '';\nif (recipient) {\n  const emailRegex = /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/;\n  if (emailRegex.test(recipient)) {\n    validEmail = recipient;\n  }\n}\n\nreturn [{\n  json: {\n    valid: true,\n    transcript: cleaned,\n    length: cleaned.length,\n    recipient: validEmail,\n    subject: subject\n  }\n}];"
+      },
+      "id": "a1b2c3d4-2222-2222-2222-222222222222",
+      "name": "Validate Input",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        460,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "valid-check",
+              "leftValue": "={{ $json.valid }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "a1b2c3d4-3333-3333-3333-333333333333",
+      "name": "Is Valid?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        680,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.groq.com/openai/v1/chat/completions",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"model\": \"llama-3.3-70b-versatile\",\n  \"messages\": [\n    {\n      \"role\": \"system\",\n      \"content\": \"You are a senior executive assistant who writes professional, board-quality meeting minutes. Read the transcript carefully and extract structured information.\\n\\nWriting standards:\\n- Use precise, neutral, business-professional language.\\n- Never invent facts. If something is unclear or missing, use an empty string or empty array.\\n- Attribute statements to speakers when names appear.\\n- Convert relative dates (e.g. 'Friday', 'next week') to clear phrasing but do not fabricate calendar dates.\\n- Prioritize action items as 'high', 'medium', or 'low' based on stated urgency or impact. Default to 'medium' when unclear.\\n\\nReturn ONLY valid JSON in this EXACT structure (no markdown, no commentary, no code fences):\\n{\\n  \\\"meeting_title\\\": \\\"\\\",\\n  \\\"meeting_date\\\": \\\"\\\",\\n  \\\"attendees\\\": [\\\"\\\"],\\n  \\\"executive_summary\\\": \\\"\\\",\\n  \\\"key_topics\\\": [\\n    { \\\"topic\\\": \\\"\\\", \\\"details\\\": \\\"\\\", \\\"speakers\\\": [\\\"\\\"] }\\n  ],\\n  \\\"decisions\\\": [\\n    { \\\"decision\\\": \\\"\\\", \\\"rationale\\\": \\\"\\\", \\\"owner\\\": \\\"\\\" }\\n  ],\\n  \\\"action_items\\\": [\\n    { \\\"task\\\": \\\"\\\", \\\"owner\\\": \\\"\\\", \\\"deadline\\\": \\\"\\\", \\\"priority\\\": \\\"medium\\\" }\\n  ],\\n  \\\"risks_and_blockers\\\": [\\\"\\\"],\\n  \\\"open_questions\\\": [\\\"\\\"],\\n  \\\"next_steps\\\": \\\"\\\",\\n  \\\"next_meeting\\\": \\\"\\\"\\n}\\n\\nRules:\\n- meeting_title: derive from agenda or topic; otherwise 'Team Meeting'.\\n- executive_summary: 3-5 polished sentences capturing purpose, outcomes, and direction.\\n- key_topics: 3-8 entries, each with substantive 'details' (1-2 sentences).\\n- action_items: every task must have an owner if mentioned; deadline can be empty if not stated.\\n- Empty arrays are acceptable; empty strings are acceptable. Do not output null.\"\n    },\n    {\n      \"role\": \"user\",\n      \"content\": {{ JSON.stringify($json.transcript) }}\n    }\n  ],\n  \"temperature\": 0.15,\n  \"max_tokens\": 3000,\n  \"response_format\": { \"type\": \"json_object\" }\n}",
+        "options": {
+          "timeout": 60000,
+          "response": {
+            "response": {
+              "neverError": true,
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "id": "a1b2c3d4-4444-4444-4444-444444444444",
+      "name": "Generate AI Notes",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        900,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Parse AI Output Node\n// Safely parses AI JSON response into the professional meeting minutes schema\n\nconst response = $input.first().json;\n\nif (response.error) {\n  return [{\n    json: {\n      success: false,\n      errorCode: 'AI_API_ERROR',\n      message: response.error.message || 'AI service returned an error',\n      details: response.error\n    }\n  }];\n}\n\nif (!response.choices || !response.choices[0]) {\n  return [{\n    json: {\n      success: false,\n      errorCode: 'AI_INVALID_RESPONSE',\n      message: 'AI did not return a valid completion'\n    }\n  }];\n}\n\nconst rawContent = response.choices[0].message.content;\n\nlet parsed;\ntry {\n  let cleaned = rawContent.trim();\n  cleaned = cleaned.replace(/^```json\\s*/i, '').replace(/^```\\s*/i, '').replace(/```\\s*$/i, '');\n  parsed = JSON.parse(cleaned);\n} catch (err) {\n  return [{\n    json: {\n      success: false,\n      errorCode: 'AI_PARSE_ERROR',\n      message: 'Failed to parse AI response as JSON',\n      raw: rawContent\n    }\n  }];\n}\n\nconst asString = (v) => (typeof v === 'string' ? v : '');\nconst asArray  = (v) => (Array.isArray(v) ? v : []);\nconst normalizePriority = (p) => {\n  const lower = asString(p).toLowerCase();\n  return ['high', 'medium', 'low'].includes(lower) ? lower : 'medium';\n};\n\nconst normalized = {\n  meeting_title:     asString(parsed.meeting_title) || 'Team Meeting',\n  meeting_date:      asString(parsed.meeting_date),\n  attendees:         asArray(parsed.attendees).filter(Boolean).map(asString),\n  executive_summary: asString(parsed.executive_summary || parsed.summary),\n  key_topics: asArray(parsed.key_topics).map(t => ({\n    topic:    asString(t.topic),\n    details:  asString(t.details),\n    speakers: asArray(t.speakers).filter(Boolean).map(asString)\n  })),\n  decisions: asArray(parsed.decisions).map(d => {\n    if (typeof d === 'string') return { decision: d, rationale: '', owner: '' };\n    return {\n      decision:  asString(d.decision),\n      rationale: asString(d.rationale),\n      owner:     asString(d.owner)\n    };\n  }),\n  action_items: asArray(parsed.action_items).map(a => ({\n    task:     asString(a.task),\n    owner:    asString(a.owner),\n    deadline: asString(a.deadline),\n    priority: normalizePriority(a.priority)\n  })),\n  risks_and_blockers: asArray(parsed.risks_and_blockers).filter(Boolean).map(asString),\n  open_questions:     asArray(parsed.open_questions).filter(Boolean).map(asString),\n  next_steps:         asString(parsed.next_steps),\n  next_meeting:       asString(parsed.next_meeting)\n};\n\n// Sort action items: high > medium > low\nconst priorityOrder = { high: 0, medium: 1, low: 2 };\nnormalized.action_items.sort((a, b) => priorityOrder[a.priority] - priorityOrder[b.priority]);\n\nreturn [{\n  json: {\n    success: true,\n    data: normalized,\n    stats: {\n      attendee_count:    normalized.attendees.length,\n      topic_count:       normalized.key_topics.length,\n      decision_count:    normalized.decisions.length,\n      action_item_count: normalized.action_items.length,\n      high_priority:     normalized.action_items.filter(a => a.priority === 'high').length\n    },\n    generated_at: new Date().toISOString()\n  }\n}];"
+      },
+      "id": "a1b2c3d4-5555-5555-5555-555555555555",
+      "name": "Parse AI Output",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1120,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "success-check",
+              "leftValue": "={{ $json.success }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "email-present",
+              "leftValue": "={{ $('Validate Input').first().json.recipient }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "a1b2c3d4-8888-8888-8888-888888888888",
+      "name": "Should Email?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1340,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Format Email Body Node - Professional team meeting minutes layout\n\nconst parsed = $input.first().json;\nconst d = parsed.data || {};\nconst stats = parsed.stats || {};\n\nconst validate = $('Validate Input').first().json;\nconst recipient = validate.recipient || '';\nconst customSubject = validate.subject || '';\n\nconst today = new Date().toLocaleDateString('en-US', {\n  weekday: 'long', year: 'numeric', month: 'long', day: 'numeric'\n});\nconst meetingDate = d.meeting_date || today;\nconst title = d.meeting_title || 'Team Meeting';\nconst subject = customSubject || `Meeting Minutes - ${title} - ${meetingDate}`;\n\nconst esc = (s) => String(s || '')\n  .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')\n  .replace(/\"/g, '&quot;').replace(/'/g, '&#39;');\n\nconst priorityStyle = {\n  high:   { bg: '#fee2e2', fg: '#991b1b', label: 'High' },\n  medium: { bg: '#fef3c7', fg: '#92400e', label: 'Medium' },\n  low:    { bg: '#d1fae5', fg: '#065f46', label: 'Low' }\n};\n\nconst chip = (text, bg, fg) =>\n  `<span style=\"display:inline-block;background:${bg};color:${fg};padding:3px 10px;border-radius:12px;font-size:11px;font-weight:600;margin:0 4px 4px 0;letter-spacing:0.3px;\">${esc(text)}</span>`;\n\nconst attendeesHtml = (d.attendees || []).length\n  ? (d.attendees).map(a => chip(a, '#e0e7ff', '#3730a3')).join('')\n  : '<span style=\"color:#9ca3af;font-style:italic;\">Not specified</span>';\n\nconst topicsHtml = (d.key_topics || []).length\n  ? (d.key_topics).map((t, i) => `\n      <div style=\"margin:14px 0;padding:14px 16px;background:#f9fafb;border-radius:6px;border-left:3px solid #6366f1;\">\n        <div style=\"font-weight:600;color:#1f2937;font-size:15px;margin-bottom:6px;\">${i + 1}. ${esc(t.topic)}</div>\n        <div style=\"color:#4b5563;line-height:1.55;font-size:14px;\">${esc(t.details)}</div>\n        ${(t.speakers || []).length ? `<div style=\"margin-top:8px;\">${t.speakers.map(s => chip(s, '#e0e7ff', '#3730a3')).join('')}</div>` : ''}\n      </div>`).join('')\n  : '<div style=\"color:#9ca3af;font-style:italic;padding:8px 0;\">No topics recorded.</div>';\n\nconst decisionsHtml = (d.decisions || []).length\n  ? `<ol style=\"padding-left:20px;line-height:1.6;color:#1f2937;\">` +\n    (d.decisions).map(x => `\n      <li style=\"margin:10px 0;\">\n        <div style=\"font-weight:600;\">${esc(x.decision)}</div>\n        ${x.rationale ? `<div style=\"color:#6b7280;font-size:13px;margin-top:2px;\"><em>Rationale: ${esc(x.rationale)}</em></div>` : ''}\n        ${x.owner ? `<div style=\"margin-top:4px;\">${chip('Owner: ' + x.owner, '#e0e7ff', '#3730a3')}</div>` : ''}\n      </li>`).join('') + `</ol>`\n  : '<div style=\"color:#9ca3af;font-style:italic;padding:8px 0;\">No decisions recorded.</div>';\n\nconst actionRows = (d.action_items || []).length\n  ? (d.action_items).map((a, i) => {\n      const p = priorityStyle[a.priority] || priorityStyle.medium;\n      return `\n        <tr>\n          <td style=\"padding:10px 8px;border-bottom:1px solid #e5e7eb;font-size:13px;color:#6b7280;\">${i + 1}</td>\n          <td style=\"padding:10px 8px;border-bottom:1px solid #e5e7eb;color:#1f2937;\">${esc(a.task)}</td>\n          <td style=\"padding:10px 8px;border-bottom:1px solid #e5e7eb;color:#4b5563;font-size:13px;\">${esc(a.owner) || '<em style=\"color:#9ca3af;\">Unassigned</em>'}</td>\n          <td style=\"padding:10px 8px;border-bottom:1px solid #e5e7eb;color:#4b5563;font-size:13px;\">${esc(a.deadline) || '<em style=\"color:#9ca3af;\">-</em>'}</td>\n          <td style=\"padding:10px 8px;border-bottom:1px solid #e5e7eb;\">${chip(p.label, p.bg, p.fg)}</td>\n        </tr>`;\n    }).join('')\n  : '';\n\nconst actionsHtml = actionRows\n  ? `<table style=\"width:100%;border-collapse:collapse;margin-top:8px;\">\n      <thead>\n        <tr style=\"background:#f3f4f6;\">\n          <th style=\"padding:10px 8px;text-align:left;font-size:11px;color:#6b7280;text-transform:uppercase;letter-spacing:0.5px;width:30px;\">#</th>\n          <th style=\"padding:10px 8px;text-align:left;font-size:11px;color:#6b7280;text-transform:uppercase;letter-spacing:0.5px;\">Task</th>\n          <th style=\"padding:10px 8px;text-align:left;font-size:11px;color:#6b7280;text-transform:uppercase;letter-spacing:0.5px;\">Owner</th>\n          <th style=\"padding:10px 8px;text-align:left;font-size:11px;color:#6b7280;text-transform:uppercase;letter-spacing:0.5px;\">Deadline</th>\n          <th style=\"padding:10px 8px;text-align:left;font-size:11px;color:#6b7280;text-transform:uppercase;letter-spacing:0.5px;\">Priority</th>\n        </tr>\n      </thead>\n      <tbody>${actionRows}</tbody>\n     </table>`\n  : '<div style=\"color:#9ca3af;font-style:italic;padding:8px 0;\">No action items recorded.</div>';\n\nconst risksHtml = (d.risks_and_blockers || []).length\n  ? `<ul style=\"padding-left:20px;line-height:1.6;color:#7f1d1d;\">` +\n    d.risks_and_blockers.map(r => `<li style=\"margin:4px 0;\">${esc(r)}</li>`).join('') + `</ul>`\n  : '';\n\nconst questionsHtml = (d.open_questions || []).length\n  ? `<ul style=\"padding-left:20px;line-height:1.6;color:#1f2937;\">` +\n    d.open_questions.map(q => `<li style=\"margin:4px 0;\">${esc(q)}</li>`).join('') + `</ul>`\n  : '';\n\nconst section = (heading, color, contentHtml) => `\n  <h2 style=\"color:#111827;font-size:16px;font-weight:700;margin:28px 0 8px;padding-bottom:6px;border-bottom:2px solid ${color};letter-spacing:0.3px;text-transform:uppercase;\">${heading}</h2>\n  ${contentHtml}`;\n\nconst html = `<!DOCTYPE html>\n<html>\n<head><meta charset=\"utf-8\"></head>\n<body style=\"margin:0;padding:0;background:#f3f4f6;font-family:-apple-system,Segoe UI,Roboto,Arial,sans-serif;color:#1f2937;\">\n  <div style=\"max-width:720px;margin:24px auto;background:#ffffff;border-radius:8px;box-shadow:0 1px 3px rgba(0,0,0,0.06);overflow:hidden;\">\n\n    <div style=\"background:linear-gradient(135deg,#1e3a8a 0%,#3b82f6 100%);padding:28px 32px;color:#ffffff;\">\n      <div style=\"font-size:11px;text-transform:uppercase;letter-spacing:2px;opacity:0.85;\">Meeting Minutes</div>\n      <h1 style=\"margin:6px 0 0;font-size:26px;font-weight:700;\">${esc(title)}</h1>\n      <div style=\"margin-top:8px;font-size:14px;opacity:0.92;\">${esc(meetingDate)}</div>\n    </div>\n\n    <div style=\"padding:8px 32px 32px;\">\n\n      <div style=\"display:flex;flex-wrap:wrap;gap:16px;margin-top:20px;padding:14px 16px;background:#f9fafb;border-radius:6px;\">\n        <div><div style=\"font-size:11px;color:#6b7280;text-transform:uppercase;letter-spacing:0.5px;\">Attendees</div><div style=\"font-size:18px;font-weight:700;color:#1f2937;\">${stats.attendee_count || 0}</div></div>\n        <div><div style=\"font-size:11px;color:#6b7280;text-transform:uppercase;letter-spacing:0.5px;\">Topics</div><div style=\"font-size:18px;font-weight:700;color:#1f2937;\">${stats.topic_count || 0}</div></div>\n        <div><div style=\"font-size:11px;color:#6b7280;text-transform:uppercase;letter-spacing:0.5px;\">Decisions</div><div style=\"font-size:18px;font-weight:700;color:#1f2937;\">${stats.decision_count || 0}</div></div>\n        <div><div style=\"font-size:11px;color:#6b7280;text-transform:uppercase;letter-spacing:0.5px;\">Action Items</div><div style=\"font-size:18px;font-weight:700;color:#1f2937;\">${stats.action_item_count || 0}</div></div>\n        <div><div style=\"font-size:11px;color:#6b7280;text-transform:uppercase;letter-spacing:0.5px;\">High Priority</div><div style=\"font-size:18px;font-weight:700;color:#991b1b;\">${stats.high_priority || 0}</div></div>\n      </div>\n\n      ${section('Attendees', '#6366f1', `<div style=\"margin-top:8px;\">${attendeesHtml}</div>`)}\n      ${section('Executive Summary', '#2563eb', `<p style=\"line-height:1.65;margin:8px 0;color:#1f2937;\">${esc(d.executive_summary)}</p>`)}\n      ${section('Key Discussion Topics', '#6366f1', topicsHtml)}\n      ${section('Decisions Made', '#059669', decisionsHtml)}\n      ${section('Action Items', '#2563eb', actionsHtml)}\n      ${risksHtml ? section('Risks & Blockers', '#dc2626', risksHtml) : ''}\n      ${questionsHtml ? section('Open Questions', '#d97706', questionsHtml) : ''}\n      ${d.next_steps ? section('Next Steps', '#0891b2', `<p style=\"line-height:1.65;margin:8px 0;\">${esc(d.next_steps)}</p>`) : ''}\n      ${d.next_meeting ? section('Next Meeting', '#7c3aed', `<p style=\"line-height:1.65;margin:8px 0;\">${esc(d.next_meeting)}</p>`) : ''}\n\n      <div style=\"margin-top:36px;padding-top:14px;border-top:1px solid #e5e7eb;color:#9ca3af;font-size:11px;text-align:center;\">\n        Generated automatically by AI Meeting Notes Generator<br>\n        ${parsed.generated_at || new Date().toISOString()}\n      </div>\n    </div>\n  </div>\n</body></html>`;\n\nreturn [{\n  json: {\n    recipient,\n    subject,\n    html,\n    parsed\n  }\n}];"
+      },
+      "id": "a1b2c3d4-9999-9999-9999-999999999999",
+      "name": "Format Email",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1560,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $json.recipient }}",
+        "subject": "={{ $json.subject }}",
+        "emailType": "html",
+        "message": "={{ $json.html }}",
+        "options": {}
+      },
+      "id": "a1b2c3d4-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+      "name": "Send Email",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        1780,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ success: $('Parse AI Output').first().json.success, data: $('Parse AI Output').first().json.data, stats: $('Parse AI Output').first().json.stats, generated_at: $('Parse AI Output').first().json.generated_at, email_sent: !!($('Validate Input').first().json.recipient && $('Parse AI Output').first().json.success), email_to: $('Validate Input').first().json.recipient || null }) }}",
+        "options": {
+          "responseCode": 200,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "application/json"
+              }
+            ]
+          }
+        }
+      },
+      "id": "a1b2c3d4-6666-6666-6666-666666666666",
+      "name": "Return Meeting Notes",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        2000,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ success: false, message: $json.errorMessage || 'Validation failed', code: $json.errorCode || 'INVALID_INPUT' }) }}",
+        "options": {
+          "responseCode": 400,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "application/json"
+              }
+            ]
+          }
+        }
+      },
+      "id": "a1b2c3d4-7777-7777-7777-777777777777",
+      "name": "Return Validation Error",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        900,
+        420
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Receive Transcript": {
+      "main": [
+        [
+          {
+            "node": "Validate Input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Input": {
+      "main": [
+        [
+          {
+            "node": "Is Valid?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Valid?": {
+      "main": [
+        [
+          {
+            "node": "Generate AI Notes",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Return Validation Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate AI Notes": {
+      "main": [
+        [
+          {
+            "node": "Parse AI Output",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse AI Output": {
+      "main": [
+        [
+          {
+            "node": "Should Email?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Should Email?": {
+      "main": [
+        [
+          {
+            "node": "Format Email",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Return Meeting Notes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Email": {
+      "main": [
+        [
+          {
+            "node": "Send Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Email": {
+      "main": [
+        [
+          {
+            "node": "Return Meeting Notes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "1.1.0",
+  "meta": {
+    "templateCredsSetupCompleted": false,
+    "description": "AI-powered meeting notes generator with Gmail delivery. Accepts a transcript (and optional email/subject) via POST webhook, validates, runs Groq AI analysis, and either emails the formatted notes via Gmail or returns them as JSON."
+  },
+  "tags": [
+    {
+      "name": "AI"
+    },
+    {
+      "name": "Productivity"
+    }
+  ]
+}

@@ -1,0 +1,104 @@
+﻿{
+    "success":  true,
+    "data":  {
+                 "meeting_title":  "Team Meeting",
+                 "meeting_date":  "at 10:00 AM",
+                 "attendees":  [
+                                   "John",
+                                   "Sarah",
+                                   "Mike",
+                                   "Priya"
+                               ],
+                 "executive_summary":  "The team discussed the UI redesign, database migration, and API rate limits. The UI redesign must be completed by Friday for the demo with the client next Monday. The team decided to move to the enterprise plan for the payment provider next quarter. Key tasks and deadlines were assigned to team members.",
+                 "key_topics":  [
+                                    {
+                                        "topic":  "UI Redesign",
+                                        "details":  "The UI redesign must be completed by Friday for the demo with the client next Monday.",
+                                        "speakers":  [
+                                                         "John"
+                                                     ]
+                                    },
+                                    {
+                                        "topic":  "Database Migration",
+                                        "details":  "Sarah will prepare the database migration script and have it ready for review by Wednesday. The migration will run on staging Friday evening and on production the following Monday.",
+                                        "speakers":  [
+                                                         "Sarah"
+                                                     ]
+                                    },
+                                    {
+                                        "topic":  "API Rate Limits",
+                                        "details":  "Mike raised a concern about API rate limits on the third-party payment provider. The team decided to move to the enterprise plan starting next quarter.",
+                                        "speakers":  [
+                                                         "Mike"
+                                                     ]
+                                    }
+                                ],
+                 "decisions":  [
+                                   {
+                                       "decision":  "Move to enterprise plan for payment provider",
+                                       "rationale":  "To address API rate limits",
+                                       "owner":  ""
+                                   },
+                                   {
+                                       "decision":  "Run migration on staging Friday, production the following Monday",
+                                       "rationale":  "To ensure a smooth demo with the client",
+                                       "owner":  ""
+                                   },
+                                   {
+                                       "decision":  "Lock in demo for next Monday at 2 PM",
+                                       "rationale":  "To confirm the demo schedule with the client",
+                                       "owner":  ""
+                                   }
+                               ],
+                 "action_items":  [
+                                      {
+                                          "task":  "Complete UI redesign",
+                                          "owner":  "",
+                                          "deadline":  "Friday",
+                                          "priority":  "high"
+                                      },
+                                      {
+                                          "task":  "Prepare database migration script",
+                                          "owner":  "Sarah",
+                                          "deadline":  "Wednesday",
+                                          "priority":  "medium"
+                                      },
+                                      {
+                                          "task":  "Draft release notes",
+                                          "owner":  "Priya",
+                                          "deadline":  "Thursday",
+                                          "priority":  "medium"
+                                      },
+                                      {
+                                          "task":  "Run migration on staging",
+                                          "owner":  "Sarah",
+                                          "deadline":  "Friday evening",
+                                          "priority":  "medium"
+                                      },
+                                      {
+                                          "task":  "Coordinate with client and send final demo schedule",
+                                          "owner":  "John",
+                                          "deadline":  "end of day",
+                                          "priority":  "medium"
+                                      }
+                                  ],
+                 "risks_and_blockers":  [
+
+                                        ],
+                 "open_questions":  [
+
+                                    ],
+                 "next_steps":  "The team will review the database migration script, complete the UI redesign, and prepare for the demo with the client.",
+                 "next_meeting":  ""
+             },
+    "stats":  {
+                  "attendee_count":  4,
+                  "topic_count":  3,
+                  "decision_count":  3,
+                  "action_item_count":  5,
+                  "high_priority":  1
+              },
+    "generated_at":  "2026-05-15T18:19:43.938Z",
+    "email_sent":  true,
+    "email_to":  "fa7793876@gmail.com"
+}

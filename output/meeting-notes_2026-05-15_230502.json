@@ -1,0 +1,45 @@
+﻿{
+    "success":  true,
+    "data":  {
+                 "summary":  "The team discussed the UI redesign deadline, database migration, API rate limits, and demo schedule with the client. The UI redesign must be completed by Friday and the demo is scheduled for next Monday. Key decisions were made regarding the payment provider plan and migration timeline.",
+                 "discussion_points":  [
+                                           "UI redesign deadline",
+                                           "Database migration script",
+                                           "API rate limits on third-party payment provider",
+                                           "Demo schedule with the client"
+                                       ],
+                 "action_items":  [
+                                      {
+                                          "task":  "Complete UI redesign",
+                                          "owner":  "John",
+                                          "deadline":  "Friday"
+                                      },
+                                      {
+                                          "task":  "Prepare database migration script",
+                                          "owner":  "Sarah",
+                                          "deadline":  "Wednesday"
+                                      },
+                                      {
+                                          "task":  "Draft release notes",
+                                          "owner":  "Priya",
+                                          "deadline":  "Thursday"
+                                      },
+                                      {
+                                          "task":  "Run migration on staging",
+                                          "owner":  "Sarah",
+                                          "deadline":  "Friday evening"
+                                      },
+                                      {
+                                          "task":  "Coordinate with client and send final demo schedule",
+                                          "owner":  "John",
+                                          "deadline":  "End of day"
+                                      }
+                                  ],
+                 "decisions":  [
+                                   "Move to enterprise plan for payment provider next quarter",
+                                   "Migration runs on staging Friday, production the following Monday",
+                                   "Demo is locked in for next Monday at 2 PM"
+                               ]
+             },
+    "generated_at":  "2026-05-15T18:05:01.962Z"
+}

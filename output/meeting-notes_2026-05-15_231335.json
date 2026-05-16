@@ -1,0 +1,41 @@
+﻿{
+    "success":  true,
+    "data":  {
+                 "summary":  "The team discussed the UI redesign deadline, database migration, and API rate limits. The demo with the client is scheduled for next Monday. Key decisions were made regarding the payment provider and migration schedule.",
+                 "discussion_points":  [
+                                           "UI redesign deadline",
+                                           "Database migration script",
+                                           "API rate limits on third-party payment provider"
+                                       ],
+                 "action_items":  [
+                                      {
+                                          "task":  "Prepare database migration script",
+                                          "owner":  "Sarah",
+                                          "deadline":  "Wednesday"
+                                      },
+                                      {
+                                          "task":  "Draft release notes",
+                                          "owner":  "Priya",
+                                          "deadline":  "Thursday"
+                                      },
+                                      {
+                                          "task":  "Run migration on staging",
+                                          "owner":  "Sarah",
+                                          "deadline":  "Friday evening"
+                                      },
+                                      {
+                                          "task":  "Coordinate with client and send final demo schedule",
+                                          "owner":  "John",
+                                          "deadline":  "End of day"
+                                      }
+                                  ],
+                 "decisions":  [
+                                   "Move to enterprise plan for payment provider next quarter",
+                                   "Migration runs on staging Friday, production the following Monday",
+                                   "Demo is locked in for next Monday at 2 PM"
+                               ]
+             },
+    "generated_at":  "2026-05-15T18:13:33.752Z",
+    "email_sent":  true,
+    "email_to":  "fa7793876@gmail.com"
+}
